@@ -7,7 +7,10 @@ export class ApifyApi implements ICredentialType {
 
 	documentationUrl = 'https://docs.apify.com/platform/integrations/api#api-token';
 
-	icon: Icon = "file:../nodes/ApifyTwitterXUserTweetsScraper/logo.png"
+	icon: Icon = {
+		light: "file:../nodes/ApifyTwitterXUserTweetsScraper/logo.svg",
+		dark: "file:../nodes/ApifyTwitterXUserTweetsScraper/logo.svg",
+	}
 
 	properties: INodeProperties[] = [
 		{

@@ -1,7 +1,5 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import { IExecuteFunctions, INodeProperties } from 'n8n-workflow';
 
-// Helper functions for parameter extraction
 function getFixedCollectionParam(
 	context: IExecuteFunctions,
 	paramName: string,
@@ -14,43 +12,30 @@ function getFixedCollectionParam(
 
 	let result = param[optionName];
 	if (transformType === 'mapValues') {
-		result = result.map((item: any) => item.value);
+		result = result.map((item: any) => item.value).filter((value: any) => value !== '');
 	}
-	return { [paramName]: result };
+	return result.length ? { [paramName]: result } : {};
 }
 
-// @ts-ignore: This helper might be unused depending on the generated schema
-function getJsonParam(context: IExecuteFunctions, paramName: string, itemIndex: number): Record<string, any> {
-	try {
-		const rawValue = context.getNodeParameter(paramName, itemIndex);
-		if (typeof rawValue === 'string' && rawValue.trim() === '') {
-			return {};
-		}
-		return { [paramName]: typeof rawValue === 'string' ? JSON.parse(rawValue) : rawValue };
-	} catch (error) {
-		throw new Error(`Invalid JSON in parameter "${paramName}": ${(error as Error).message}`);
-	}
-}
-
-// @ts-ignore: This helper might be unused depending on the generated schema
 function getOptionalParam(context: IExecuteFunctions, paramName: string, itemIndex: number): Record<string, any> {
 	const value = context.getNodeParameter(paramName, itemIndex);
 	return value !== undefined && value !== null && value !== '' ? { [paramName]: value } : {};
 }
 
-export function buildActorInput(
-	context: IExecuteFunctions,
-	itemIndex: number,
-	defaultInput: Record<string, any>,
-): Record<string, any> {
+export function buildActorInput(context: IExecuteFunctions, itemIndex: number): Record<string, any> {
 	return {
-		...defaultInput,
 		// Start URLs (startUrls)
 		...getFixedCollectionParam(context, 'startUrls', itemIndex, 'values', 'mapValues'),
-		// Twitter handles (username). (twitterHandles)
+		// Twitter handles (usernames) (twitterHandles)
 		...getFixedCollectionParam(context, 'twitterHandles', itemIndex, 'values', 'mapValues'),
-		// Maximum number of tweets each user on output (maxItems)
+		// Maximum number of tweets per user (maxItems)
 		maxItems: context.getNodeParameter('maxItems', itemIndex),
+		// Include replies (includeReplies)
+		includeReplies: context.getNodeParameter('includeReplies', itemIndex),
+		// Only new tweets (monitoring) (onlyNewTweets)
+		onlyNewTweets: context.getNodeParameter('onlyNewTweets', itemIndex),
+		// Monitor name (monitorName)
+		...getOptionalParam(context, 'monitorName', itemIndex),
 		// Custom map function (customMapFunction)
 		...getOptionalParam(context, 'customMapFunction', itemIndex),
 	};
@@ -80,7 +65,7 @@ export const actorProperties: INodeProperties[] = [
   {
     "displayName": "Start URLs",
     "name": "startUrls",
-    "description": "Twitter (X) Profile URLs. Paste the URLs and get the results immediately. Only Profile URLs are supported.",
+    "description": "Twitter (X) profile URLs, for example https://x.com/apify. Both x.com and twitter.com work. Other URLs (searches, lists, single tweets) are skipped with a warning.",
     "required": false,
     "default": {},
     "type": "fixedCollection",
@@ -96,16 +81,17 @@ export const actorProperties: INodeProperties[] = [
             "displayName": "Value",
             "name": "value",
             "type": "string",
-            "default": ""
+            "default": "",
+            "placeholder": "https://twitter.com/apify"
           }
         ]
       }
     ]
   },
   {
-    "displayName": "Twitter handles (username).",
+    "displayName": "Twitter handles (usernames)",
     "name": "twitterHandles",
-    "description": "Twitter handles (username) that you want to search on Twitter (X)",
+    "description": "Usernames to get tweets from, with or without @.",
     "required": false,
     "default": {},
     "type": "fixedCollection",
@@ -121,27 +107,55 @@ export const actorProperties: INodeProperties[] = [
             "displayName": "Value",
             "name": "value",
             "type": "string",
-            "default": ""
+            "default": "",
+            "placeholder": "elonmusk"
           }
         ]
       }
     ]
   },
   {
-    "displayName": "Maximum number of tweets each user on output",
+    "displayName": "Maximum number of tweets per user",
     "name": "maxItems",
-    "description": "Maximum number of tweets for each user that you want as output.",
+    "description": "Maximum number of tweets for EACH user, counting the pinned tweet. To limit the whole run, use the maximum charged results or maximum cost in the run options. Default: 50.",
     "required": false,
-    "default": 0,
+    "default": 50,
     "type": "number",
-    "typeOptions": {}
+    "typeOptions": {
+      "minValue": 0
+    }
+  },
+  {
+    "displayName": "Include replies",
+    "name": "includeReplies",
+    "description": "Also returns the replies of each user (the \"Tweets & replies\" tab of the profile).",
+    "required": false,
+    "default": false,
+    "type": "boolean"
+  },
+  {
+    "displayName": "Only new tweets (monitoring)",
+    "name": "onlyNewTweets",
+    "description": "The first run returns tweets as usual and remembers them in your account. Later runs return only tweets not returned before.",
+    "required": false,
+    "default": false,
+    "type": "boolean"
+  },
+  {
+    "displayName": "Monitor name",
+    "name": "monitorName",
+    "description": "Optional name. Runs with different names remember tweets separately.",
+    "required": false,
+    "default": "",
+    "type": "string"
   },
   {
     "displayName": "Custom map function",
     "name": "customMapFunction",
-    "description": "Function that takes each of the objects as argument and returns data that will be mapped by the function itself. This function is not intended for filtering, please don't use it for filtering purposes or you will get banned automatically.",
+    "description": "Function that takes each tweet as argument and returns the object to save. It runs in an isolated process with plain JavaScript only (no modules, timers, Buffer or import). See the README for the available globals. It is not intended for filtering: if it returns nothing or fails, the original tweet is saved.",
     "required": false,
-    "default": "(object) => { return {...object} }",
+    "default": "",
+    "placeholder": "(object) => { return {...object} }",
     "type": "string",
     "typeOptions": {
       "rows": 5

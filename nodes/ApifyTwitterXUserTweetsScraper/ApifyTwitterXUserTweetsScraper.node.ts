@@ -3,7 +3,8 @@ import {
 	INodeExecutionData,
 	INodeType,
 	INodeTypeDescription,
-	NodeConnectionType,
+	NodeConnectionTypes,
+	NodeOperationError,
 } from 'n8n-workflow';
 import { properties } from './ApifyTwitterXUserTweetsScraper.properties';
 import { runActor } from './helpers/executeActor';
@@ -11,16 +12,15 @@ import { runActor } from './helpers/executeActor';
 // SNIPPET 1: Make sure the constants are correct
 export const ACTOR_ID = '9MeyanqMgAdl4H9BT' as string;
 
-export const PACKAGE_NAME = 'n8n-nodes-twitter-x-user-tweets-scraper' as string;
+export const PACKAGE_NAME = 'n8n-nodes-twitter-x-user-tweets' as string;
 export const CLASS_NAME = 'ApifyTwitterXUserTweetsScraper' as string;
 export const ClassNameCamel = CLASS_NAME.charAt(0).toLowerCase() + CLASS_NAME.slice(1); // make the first letter lowercase for name fields
 
 export const X_PLATFORM_HEADER_ID = 'n8n' as string;
 export const X_PLATFORM_APP_HEADER_ID = 'twitter-x-user-tweets-scraper-app' as string;
 
-export const DISPLAY_NAME = 'Apify Twitter (X.com) User Tweets Scraper' as string;
-export const DESCRIPTION =
-	'Provides a powerful and specific way to scrape data from Twitter (now X). Allows you to extract tweets for target user profiles or handles, ideal for researchers, analysts, and social media tracking.' as string;
+export const DISPLAY_NAME = 'Apify X.com Twitter User Tweets Scraper' as string;
+export const DESCRIPTION = 'Scrape the tweets of any public X (Twitter) profile by handle or URL. Get full text, views, likes, retweets, replies, bookmarks and author data, with optional replies and a monitoring mode that returns only new tweets on scheduled runs.' as string;
 
 export class ApifyTwitterXUserTweetsScraper implements INodeType {
 	description: INodeTypeDescription = {
@@ -28,7 +28,7 @@ export class ApifyTwitterXUserTweetsScraper implements INodeType {
 		name: ClassNameCamel,
 
 		// SNIPPET 2: Adjust the icon of your app
-		icon: 'file:logo.png',
+		icon: { light: 'file:logo.svg', dark: 'file:logo.svg' },
 		group: ['transform'],
 		// Mismatched version and defaultVersion as a minor hack to hide "Custom API Call" resource
 		version: [1],
@@ -36,14 +36,14 @@ export class ApifyTwitterXUserTweetsScraper implements INodeType {
 
 		// SNIPPET 3: Adjust the subtitle for your Actor app.
 		subtitle: 'Run Scraper',
-
+		
 		// SNIPPET 4: Make sure the description is not too large, 1 sentence should be ideal.
 		description: DESCRIPTION,
 		defaults: {
 			name: DISPLAY_NAME,
 		},
-		inputs: [NodeConnectionType.Main],
-		outputs: [NodeConnectionType.Main],
+		inputs: [NodeConnectionTypes.Main],
+		outputs: [NodeConnectionTypes.Main],
 		usableAsTool: true,
 		credentials: [
 			{
@@ -84,11 +84,7 @@ export class ApifyTwitterXUserTweetsScraper implements INodeType {
 					pairedItem: { item: i },
 				});
 
-				if (Array.isArray(data)) {
-					returnData.push(...data.map(addPairedItem));
-				} else {
-					returnData.push(addPairedItem(data));
-				}
+				returnData.push(...data.map(addPairedItem));
 			} catch (error) {
 				if (this.continueOnFail()) {
 					returnData.push({
@@ -97,7 +93,7 @@ export class ApifyTwitterXUserTweetsScraper implements INodeType {
 					});
 					continue;
 				}
-				throw error;
+				throw new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
 			}
 		}
 
