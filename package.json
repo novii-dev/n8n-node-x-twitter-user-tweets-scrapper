@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-twitter-x-user-tweets",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Scrape the tweets of any public X (Twitter) profile by handle or URL. Get full text, views, likes, retweets, replies, bookmarks and author data, with optional replies and a monitoring mode that returns only new tweets on scheduled runs.",
 	"keywords": [
 		"n8n-community-node-package",
